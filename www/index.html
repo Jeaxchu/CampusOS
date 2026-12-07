@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CampusOS</title>
+<meta name="claude:search" content="CampusOS is a student planner app for university and college life. Students track assignments and deadlines, organise subjects with study materials and notes, plan their timetable and exams, run a Pomodoro study timer and calculate GPA. It looks like a clean, card-based mobile app with a sidebar on larger screens, in light or dark mode, similar to a student portal combined with Notion and Google Calendar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="Main navigation"></aside>
+  <div id="main">
+    <header id="top"></header>
+    <main id="view" tabindex="-1">
+      <div class="boot">
+        <div class="boot-mark"><span></span><span></span><span></span></div>
+        <p class="boot-t">CampusOS</p>
+        <p class="muted" id="bootMsg">Opening your campus…</p>
+      </div>
+    </main>
+  </div>
+  <nav id="tabs" aria-label="Sections"></nav>
+</div>
+<div id="sheetWrap" hidden><div class="scrim" data-act="closeSheet"></div><section id="sheet" role="dialog" aria-modal="true"></section></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="lock" hidden></div>
+<script src="capacitor.js"></script>
+<script src="icons.js"></script>
+<script src="core.js"></script>
+<script src="views.js"></script>
+<script src="forms.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>

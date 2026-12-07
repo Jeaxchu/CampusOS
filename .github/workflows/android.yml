@@ -1,0 +1,84 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: App icons
+        continue-on-error: true
+        run: npx capacitor-assets generate --android
+
+      - name: Notification icon and permissions
+        run: |
+          set -e
+          RES=android/app/src/main/res
+          mkdir -p $RES/drawable
+          cat > $RES/drawable/ic_stat_campusos.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M6,6.5h12a1.5,1.5 0,0 1,0 3H6a1.5,1.5 0,0 1,0 -3zM6,10.5h12a1.5,1.5 0,0 1,0 3H6a1.5,1.5 0,0 1,0 -3zM6,14.5h12a1.5,1.5 0,0 1,0 3H6a1.5,1.5 0,0 1,0 -3z"/>
+          </vector>
+          XML
+          M=android/app/src/main/AndroidManifest.xml
+          for P in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM RECEIVE_BOOT_COMPLETED WAKE_LOCK; do
+            grep -q "android.permission.$P" $M || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$P\" />\n</manifest>#" $M
+          done
+          cat $M
+
+      - name: Copy web app into Android project
+        run: npx cap sync android
+
+      - name: Use the fixed signing key (so updates install over the old app)
+        run: |
+          mkdir -p ~/.android
+          cp android-config/debug.keystore ~/.android/debug.keystore
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk ../CampusOS.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CampusOS-apk
+          path: CampusOS.apk
+
+      - name: Publish as the latest download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: CampusOS (latest build)
+          prerelease: false
+          make_latest: true
+          files: CampusOS.apk
+          body: |
+            Latest CampusOS build from commit ${{ github.sha }}.
+            Download CampusOS.apk on your Android phone, open it, and allow installing from this source if asked.
