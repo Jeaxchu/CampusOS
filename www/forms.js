@@ -32,14 +32,14 @@ function parseRoute(){const h=decodeURIComponent(location.hash.slice(1))||'home'
   if(S.pendingTab&&r==='subject'){S.ui.subjTab=S.pendingTab;S.pendingTab=null}
   S.route=r;S.arg=a}
 function openRef(ref){const [t,id]=ref;const x=get(t,id);if(!x)return;
-  if(t==='assignments')asgView(x);else if(t==='exams')go('exam-'+id);else if(t==='events')x.kind==='class'?classForm(x):eventForm(x);else if(t==='plans')planForm(x);else if(t==='reminders')reminderForm(x);else if(t==='files')fileView(x)}
+  if(t==='assignments')asgView(x);else if(t==='exams')go('exam-'+id);else if(t==='events')x.kind==='class'?classMenu(x,S.route==='calendar'&&S.ui.calDate||todayS()):eventForm(x);else if(t==='plans')planForm(x);else if(t==='reminders')reminderForm(x);else if(t==='files')fileView(x)}
 
 /* ---------- quick add / more ---------- */
 function quickAdd(){
   const o=[['newAsg','tasks','Assignment'],['newExam','exam','Exam'],['addClass','cal','Class'],['newEvent','flag','Event'],['newNote','note','Note'],['uploadAny','upload','Material'],['newPlan','timer','Study session'],['newReminder','bell','Reminder'],['newSubject','book','Subject'],['newMark','chart','Mark']];
   openSheet(sheetH('Quick add')+`<div class="g3">${o.map(([a,i,l])=>`<button class="stat" style="border:0;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:8px;min-height:84px" data-act="${a}">${ic(i,'l')}<b>${l}</b></button>`).join('')}</div>`);
 }
-function moreNav(){openSheet(sheetH('More')+`<div class="list">${NAV.filter(n=>!['home','assignments','subjects'].includes(n[0])).map(([r,l,i])=>`<a class="nav-a" href="#${r}" data-act="closeSheet">${ic(i)}<span>${l}</span></a>`).join('')}<button class="nav-a" style="border:0;background:none;text-align:left;cursor:pointer" data-act="search">${ic('search')}<span>Search</span></button></div>`)}
+function moreNav(){openSheet(sheetH('More')+`<div class="list">${NAV.filter(n=>!['home','assignments','subjects','schedule'].includes(n[0])).map(([r,l,i])=>`<a class="nav-a" href="#${r}" data-act="closeSheet">${ic(i)}<span>${l}</span></a>`).join('')}<button class="nav-a" style="border:0;background:none;text-align:left;cursor:pointer" data-act="search">${ic('search')}<span>Search</span></button></div>`)}
 
 /* ---------- assignments ---------- */
 function attList(ids){return ids.map(id=>{const f=get('files',id);return f?`<span class="chip" data-act="openFile" data-id="${esc(f.id)}">${ic('file','s')}${esc(f.name)}<button type="button" class="icon-btn" style="width:26px;height:26px" data-act="rmAtt" data-id="${esc(f.id)}" aria-label="Remove attachment">${ic('x','s')}</button></span>`:''}).join('')||'<span class="small muted">No attachments yet</span>'}
@@ -139,10 +139,18 @@ function classForm(e,sid){
   <div class="g2">${fld('Subject',`<select name="subjectId" required>${subjects().length?subjOpts(e.subjectId,false):'<option value="">Create a subject first</option>'}</select>`)}${fld('Type',`<input type="text" name="title" list="clsT" value="${esc(e.title||'')}"><datalist id="clsT"><option value="Lecture"><option value="Tutorial"><option value="Lab"><option value="Workshop"><option value="Seminar"></datalist>`)}</div>
   <div class="f"><span style="display:block;font-size:13.5px;font-weight:650;color:var(--ink2);margin-bottom:6px">Days</span><div class="chips">${DAYN.map((d,i)=>`<label class="chip"><input type="checkbox" name="d${i+1}" ${(e.days||[]).includes(i+1)?'checked':''}> ${d}</label>`).join('')}</div></div>
   <div class="g2">${fld('Starts',`<input type="time" name="start" value="${esc(e.start)}" required>`)}${fld('Ends',`<input type="time" name="end" value="${esc(e.end)}" required>`)}</div>
-  ${fld('Location',`<input type="text" name="location" value="${esc(e.location||'')}" placeholder="e.g. LT 21">`)}
+  <div class="g2">${fld('Room or location',`<input type="text" name="location" value="${esc(e.location||'')}" placeholder="e.g. LT 21">`)}${fld('Lecturer or tutor',`<input type="text" name="lecturer" value="${esc(e.lecturer||'')}" placeholder="Optional">`)}</div>
   <div class="g2">${fld('From',`<input type="date" name="startDate" value="${esc(e.startDate||'')}">`)}${fld('Until',`<input type="date" name="endDate" value="${esc(e.endDate||'')}">`)}</div>
   <div class="sh-f">${n?'':`<button type="button" class="btn ghost danger left" data-act="delEvent" data-id="${esc(e.id)}">${ic('trash','s')} Delete</button>`}<button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn pri">${n?'Add class':'Save'}</button></div></form>`);
 }
+function classMenu(e,ds){
+  const can=(e.skip||[]).includes(ds),d=parseD(ds);
+  openSheet(`<div class="sh-h"><div><div class="row" style="gap:8px"><span class="subj-dot" style="background:${sColor(e.subjectId)}"></span><b class="small">${esc(e.title||'Class')}</b></div><h2 style="margin-top:4px">${esc(sName(e.subjectId))}</h2></div><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div>
+  <div class="list"><div class="li" style="cursor:default">${ic('clock')}<div class="main"><div class="t">${esc(F.long(d))}, ${esc(F.t(e.start))}–${esc(F.t(e.end))}</div><div class="s">Every ${(e.days||[]).map(x=>DAYN[x-1]).join(', ')}</div></div></div>
+  ${e.location?`<div class="li" style="cursor:default">${ic('map')}<div class="main"><div class="t">${esc(e.location)}</div></div></div>`:''}${e.lecturer?`<div class="li" style="cursor:default">${ic('user')}<div class="main"><div class="t">${esc(e.lecturer)}</div></div></div>`:''}</div>
+  <div class="sh-f"><button class="btn ${can?'pri':''}" data-act="skipClass" data-id="${esc(e.id)}" data-ds="${ds}">${can?'Restore this class':'Cancel just this class'}</button>${e.subjectId?`<button class="btn" data-act="go" data-to="subject-${esc(e.subjectId)}">${ic('book','s')} Subject</button>`:''}<button class="btn pri" data-act="editEvent" data-id="${esc(e.id)}">${ic('edit','s')} Edit</button></div>`);
+}
+function classRemindSheet(){const n=notifPrefs();openSheet(sheetH('Class reminders','A notification before each class, so you are never late.')+`<form data-form="classRemind"><label class="row" style="margin-bottom:14px"><input type="checkbox" name="on" ${n.classes?'checked':''}> Remind me before every class</label>${fld('How long before',`<select name="lead">${[5,10,15,20,30,45,60].map(m=>`<option value="${m}" ${(+n.classLead||15)===m?'selected':''}>${m} minutes</option>`).join('')}</select>`)}<div class="sh-f"><button type="button" class="btn" data-act="closeSheet">Cancel</button><button class="btn pri">Save</button></div></form>`)}
 function eventForm(e,date){
   const n=!e;e=e||{kind:'event',date:date||S.ui.calDate||todayS(),start:'',end:'',color:'#3b414d',repeat:'none'};
   openSheet(sheetH(n?'New event':'Edit event')+`<form data-form="event"><input type="hidden" name="id" value="${esc(e.id||'')}">

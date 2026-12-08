@@ -1,7 +1,7 @@
 'use strict';
 /* ===== CampusOS views ===== */
-const NAV=[['home','Today','home'],['assignments','Assignments','tasks'],['subjects','Subjects','book'],['calendar','Calendar','cal'],['exams','Exams','exam'],['study','Study planner','timer'],['files','Files','folder'],['grades','Grades & GPA','chart'],['semesters','Semesters','layers'],['settings','Settings','gear']];
-const TITLES={home:'Today',assignments:'Assignments',subjects:'Subjects',subject:'Subject',calendar:'Calendar',exams:'Exams',exam:'Exam',study:'Study planner',files:'Files',grades:'Grades & GPA',semesters:'Semesters',settings:'Settings'};
+const NAV=[['home','Today','home'],['schedule','Class schedule','clock'],['assignments','Assignments','tasks'],['subjects','Subjects','book'],['calendar','Calendar','cal'],['exams','Exams','exam'],['study','Study planner','timer'],['files','Files','folder'],['grades','Grades & GPA','chart'],['semesters','Semesters','layers'],['settings','Settings','gear']];
+const TITLES={schedule:'Class schedule',home:'Today',assignments:'Assignments',subjects:'Subjects',subject:'Subject',calendar:'Calendar',exams:'Exams',exam:'Exam',study:'Study planner',files:'Files',grades:'Grades & GPA',semesters:'Semesters',settings:'Settings'};
 function safeC(c){return /^#[0-9a-f]{6}$/i.test(c||'')?c:'#8a94a6'}
 function emptyBox(icon,title,text,btn){return `<div class="empty">${ic(icon)}<b>${esc(title)}</b>${esc(text)}${btn||''}</div>`}
 function initials(n){return (n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||'?'}
@@ -39,10 +39,11 @@ function renderTop(){
 }
 function renderTabs(){
   const on=r=>S.route===r||(r==='subjects'&&S.route==='subject');
-  const more=!['home','assignments','subjects','subject'].includes(S.route);
+  const more=!['home','assignments','subjects','subject','schedule'].includes(S.route);
   $('#tabs').innerHTML=`<a href="#home" class="${on('home')?'on':''}">${ic('home')}Today</a>
-  <a href="#assignments" class="${on('assignments')?'on':''}">${ic('tasks')}Tasks</a>
+  <a href="#schedule" class="${on('schedule')?'on':''}">${ic('clock')}Classes</a>
   <div><button class="fab" data-act="quickAdd" aria-label="Quick add">${ic('plus')}</button></div>
+  <a href="#assignments" class="${on('assignments')?'on':''}">${ic('tasks')}Tasks</a>
   <a href="#subjects" class="${on('subjects')?'on':''}">${ic('book')}Subjects</a>
   <a href="#more" data-act="moreNav" class="${more?'on':''}">${ic('grid')}More</a>`;
 }
@@ -98,7 +99,7 @@ function vHome(){
   const today=occ(todayS()),cls=today.filter(o=>o.k==='class').length;
   const B=buckets(asgs()),wkEnd=addDays(sod(now),8);
   const dueWk=B.upcoming.filter(a=>a.due&&dueOf(a)<wkEnd).length,ex=upcomingExams();
-  const parts=[];parts.push(cls?`${cls} class${cls>1?'es':''} today`:'no classes today');
+  const parts=[];const nxc=nextClass();parts.push(cls?`${cls} class${cls>1?'es':''} today`+(nxc&&nxc.ds===todayS()?` (${nxc.live?'now':'next'}: ${sName(nxc.e.subjectId)} at ${F.t(nxc.e.start)})`:''):'no classes today');
   if(B.overdue.length)parts.push(`${B.overdue.length} overdue`);
   parts.push(dueWk?`${dueWk} deadline${dueWk>1?'s':''} this week`:'no deadlines this week');
   const sum=parts.join(', ').replace(/^./,c=>c.toUpperCase())+(ex[0]?`. Next exam: ${sName(ex[0].subjectId)} in ${dayDiff(now,parseD(ex[0].date))} day${dayDiff(now,parseD(ex[0].date))===1?'':'s'}.`:'.');
@@ -110,7 +111,7 @@ function vHome(){
   return `<div class="hero">
    <div class="hello">${heroLines()}<div style="position:relative"><div class="date">${esc(F.long(now))}</div><h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}${first?', '+esc(first):''}</h1><p class="sum">${esc(sum)}</p></div>
     <div class="qa"><button data-act="newAsg">${ic('tasks','s')} Assignment</button><button data-act="newNote">${ic('note','s')} Note</button><button data-act="uploadAny">${ic('upload','s')} Material</button><button data-act="newEvent">${ic('cal','s')} Event</button></div></div>
-   <div class="card"><div class="card-h"><h2>Today's line</h2><a href="#calendar">Calendar</a></div>${todayLine()}</div>
+   <div class="card"><div class="card-h"><h2>Today's line</h2><a href="#schedule">Class schedule</a></div>${todayLine()}</div>
   </div>
   <div class="grid">
    <div class="card c7"><div class="card-h"><h2>Upcoming deadlines</h2><a href="#assignments">All assignments</a></div>
@@ -130,6 +131,40 @@ function vHome(){
    <div class="card c6"><div class="card-h"><h2>Recent materials</h2><a href="#files">All files</a></div>
     ${recent.length?`<div class="list">${recent.map(f=>`<div class="li" data-act="openFile" data-id="${esc(f.id)}"><span class="tag" style="background:${EXTC[f.ext]||'#3b414d'};color:#fff">${esc((f.ext||'file').toUpperCase())}</span><div class="main"><div class="t">${esc(f.name)}</div><div class="s">${esc(sName(f.subjectId))} · ${F.size(f.size)} · ${esc(F.date(new Date(f.uploadedAt)))}</div></div></div>`).join('')}</div>`:emptyBox('folder','No materials yet','Upload lecture slides and notes into each subject.',`<button class="btn sm" data-act="uploadAny">${ic('upload','s')} Upload</button>`)}</div>
   </div>`;
+}
+
+/* ---------- class schedule ---------- */
+const DN3=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function classCard(e,ds,isToday){
+  const nm=new Date().getHours()*60+new Date().getMinutes(),st=mins(e.start),en=mins(e.end)||st;
+  const state=e.cancelled?'cancelled':isToday?(en<nm?'done':st<=nm?'now':''):'';
+  const c=sColor(e.subjectId),s=subj(e.subjectId)||{};
+  return `<div class="cls ${state}" style="--c:${c}" data-act="classMenu" data-id="${esc(e.id)}" data-ds="${ds}" tabindex="0">
+   <div class="ct"><b>${esc(F.t(e.start))}</b><small>${esc(F.t(e.end))}</small></div>
+   <div class="cb"><div class="row" style="gap:6px"><span class="tag" style="background:color-mix(in srgb,${c} 16%,transparent);color:var(--ink)">${esc(e.title||'Class')}</span>${state==='now'?'<span class="tag" style="background:var(--ac);color:var(--acInk)">Now</span>':''}${state==='cancelled'?'<span class="tag late">Cancelled</span>':''}</div>
+    <h3>${esc(sName(e.subjectId))}</h3>
+    <div class="cm">${e.location||s.room?`<span>${ic('map','s')}${esc(e.location||s.room)}</span>`:''}${e.lecturer||s.lecturer?`<span>${ic('user','s')}${esc(e.lecturer||s.lecturer)}</span>`:''}<span>${ic('clock','s')}${F.mins(Math.max(0,en-st))}</span></div></div></div>`;
+}
+function vSchedule(){
+  const u=S.ui,today=todayS();if(!u.schDate)u.schDate=today;
+  const all7=inSem('events').filter(e=>e.kind==='class');
+  if(!all7.length)return `<div class="page-h"><div><h1>Class schedule</h1><p class="muted">Your weekly timetable, today's classes and what's next.</p></div></div><div class="card">${emptyBox('clock','No classes yet','Add each lecture, tutorial or lab once, pick the days it repeats, and it appears here every week with a reminder before it starts.',`<button class="btn pri sm" data-act="addClass">${ic('plus','s')} Add your first class</button>`)}</div>`;
+  const ws=weekStart(parseD(u.schDate)),days=[...Array(7)].map((_,i)=>addDays(ws,i));
+  const nx=nextClass();
+  const weekMins=all7.reduce((a,e)=>a+(e.days||[]).length*Math.max(0,(mins(e.end)||0)-(mins(e.start)||0)),0);
+  let body;
+  if(u.schView==='week'){body=vScheduleGrid(days)}
+  else{const L=classesOn(u.schDate);body=`<div class="stack">${L.length?L.map(e=>classCard(e,u.schDate,u.schDate===today)).join(''):`<div class="card">${emptyBox('sun','No classes on '+F.long(parseD(u.schDate)),'Enjoy the free day, or plan a study session.',`<button class="btn sm" data-act="newPlan" data-date="${u.schDate}">${ic('plus','s')} Plan study</button>`)}</div>`}</div>`}
+  return `<div class="page-h"><div><h1>Class schedule</h1><p class="muted">${all7.length} class${all7.length===1?'':'es'} a week · ${F.mins(weekMins)} of classes · reminders ${notifPrefs().classes?(+notifPrefs().classLead||15)+' min before':'off'}</p></div><div class="row"><button class="btn" data-act="classRemind">${ic('bell','s')} Reminders</button><button class="btn pri" data-act="addClass">${ic('plus','s')} Add class</button></div></div>
+  ${nx?`<div class="nextcls" style="--c:${sColor(nx.e.subjectId)}" data-act="classMenu" data-id="${esc(nx.e.id)}" data-ds="${nx.ds}"><div><div class="small" style="font-weight:700;opacity:.8">${nx.live?'Happening now':'Next class'}</div><h2 style="margin:4px 0">${esc(sName(nx.e.subjectId))} · ${esc(nx.e.title||'Class')}</h2><div>${esc(nx.ds===today?'Today':nx.ds===ymd(addDays(new Date(),1))?'Tomorrow':F.long(parseD(nx.ds)))}, ${esc(F.t(nx.e.start))}–${esc(F.t(nx.e.end))}${nx.e.location?' · '+esc(nx.e.location):''}</div></div>
+   <div class="big">${(()=>{if(nx.live)return 'Now';const ms=parseD(nx.ds+'T'+nx.e.start)-new Date();const m=Math.round(ms/6e4);return m<60?m+' min':m<1440?Math.round(m/60)+' h':Math.round(m/1440)+' d'})()}</div></div>`:''}
+  <div class="row" style="margin:16px 0 12px"><div class="seg"><button class="${u.schView!=='week'?'on':''}" data-act="setUi" data-k="schView" data-v="day">Day</button><button class="${u.schView==='week'?'on':''}" data-act="setUi" data-k="schView" data-v="week">Week</button></div><span class="grow"></span>
+   <button class="icon-btn" data-act="schNav" data-n="-7" aria-label="Previous week">${ic('left')}</button><button class="btn sm" data-act="setUi" data-k="schDate" data-v="${today}">This week</button><button class="icon-btn" data-act="schNav" data-n="7" aria-label="Next week">${ic('right')}</button></div>
+  ${u.schView!=='week'?`<div class="daypick">${days.map((d,i)=>{const ds=ymd(d),n=classesOn(ds).filter(e=>!e.cancelled).length;return `<button class="${ds===u.schDate?'on':''} ${ds===today?'td':''}" data-act="setUi" data-k="schDate" data-v="${ds}"><span>${DN3[i]}</span><b>${d.getDate()}</b><i>${n?n+' class'+(n>1?'es':''):'free'}</i></button>`}).join('')}</div>`:''}
+  ${body}`;
+}
+function vScheduleGrid(days){
+  return timeGrid(days.map(d=>{const ds=ymd(d);return {d,ds,o:classesOn(ds).filter(e=>!e.cancelled).map(e=>({k:'class',start:e.start,end:e.end,title:sName(e.subjectId)+(e.title?' · '+e.title:''),sub:e.location||'',color:sColor(e.subjectId),ref:['events',e.id]}))}}),false);
 }
 
 /* ---------- assignments ---------- */
@@ -404,7 +439,7 @@ function vSettings(){
    <div class="banner ${st==='granted'?'':'warn'}">${ic('bell')}<span class="grow"><b>${NATIVE?'Phone notifications':dk&&dk.notification?'Desktop notifications':'Browser notifications'}:</b> ${NATIVE&&st==='granted'?'On. Reminders arrive even when CampusOS is closed.':stTxt}</span>${st!=='granted'&&st!=='unsupported'?`<button class="btn sm pri" data-act="enableNotifs">Turn on</button>`:''}</div>
    <div class="g2" style="gap:0 28px">
     <div>${tog('enabled','Deadline reminders','Automatic reminders for every assignment')}${OFFS.map(o=>tog(o[0],o[2].replace(/^./,c=>c.toUpperCase()))).join('')}</div>
-    <div>${tog('exams','Exam reminders','1 week, 1 day and 2 hours before')}${tog('plans','Study plan reminders','10 minutes before a planned session')}${tog('timer','Focus timer alerts','When a focus or break ends')}${tog('sound','Sound','Play a short chime with each alert')}</div></div>
+    <div>${tog('exams','Exam reminders','1 week, 1 day and 2 hours before')}${tog('classes','Class reminders',(+n.classLead||15)+' minutes before each class (change in Class schedule)')}${tog('plans','Study plan reminders','10 minutes before a planned session')}${tog('timer','Focus timer alerts','When a focus or break ends')}${tog('sound','Sound','Play a short chime with each alert')}</div></div>
    <h3 style="margin:18px 0 8px">Get reminders when CampusOS is closed</h3>
    <div class="g2">
     ${NATIVE?'':`<div class="stat"><div class="row">${ic('desktop')}<b>Desktop app</b></div><p class="small muted" style="margin:6px 0 10px">Install CampusOS from the Claude desktop app. It gets its own window, real system notifications and a menu bar item showing your next deadline.</p>${dk&&dk.notification?'<span class="tag" style="background:var(--acSoft);color:var(--ac)">You are using the desktop app</span>':inst==='available'?`<button class="btn sm pri" data-act="installApp">Install desktop app</button>`:inst==='installed'?`<button class="btn sm" data-act="openApp">Open desktop app</button>`:'<p class="small">Open CampusOS inside the Claude desktop app to install it.</p>'}</div>`}
@@ -425,4 +460,4 @@ function vSettings(){
 }
 function scaleRow(g,i){return `<tr><td><input type="text" name="l${i}" value="${esc(g.letter)}" style="min-height:40px;max-width:90px"></td><td class="num"><input type="number" step="any" name="m${i}" value="${esc(g.min)}" style="min-height:40px;max-width:100px;text-align:right"></td><td class="num"><input type="number" step="any" name="p${i}" value="${esc(g.points)}" style="min-height:40px;max-width:100px;text-align:right"></td><td><button type="button" class="icon-btn" data-act="rmScaleRow" aria-label="Remove grade">${ic('x','s')}</button></td></tr>`}
 
-const VIEWS={home:vHome,assignments:vAssignments,subjects:vSubjects,subject:vSubject,calendar:vCalendar,exams:vExams,exam:vExam,study:vStudy,files:vFiles,grades:vGrades,semesters:vSemesters,settings:vSettings};
+const VIEWS={schedule:vSchedule,home:vHome,assignments:vAssignments,subjects:vSubjects,subject:vSubject,calendar:vCalendar,exams:vExams,exam:vExam,study:vStudy,files:vFiles,grades:vGrades,semesters:vSemesters,settings:vSettings};

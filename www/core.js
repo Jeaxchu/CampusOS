@@ -69,7 +69,7 @@ const SCALES={
 };
 const OFFS=[['d7',10080,'7 days before'],['d3',4320,'3 days before'],['d1',1440,'1 day before'],['h12',720,'12 hours before'],['h1',60,'1 hour before']];
 function defaultProfile(){return {name:'',institution:'',programme:'',avatar:null,currentSemesterId:null,theme:'auto',accent:'#0a5cff',
-  notif:{enabled:true,d7:true,d3:true,d1:true,h12:true,h1:true,exams:true,plans:true,timer:true,sound:true},
+  notif:{enabled:true,d7:true,d3:true,d1:true,h12:true,h1:true,exams:true,plans:true,classes:true,classLead:15,timer:true,sound:true},
   scale:SCALES.std.rows.map(r=>({letter:r[0],min:r[1],points:r[2]})),scaleName:'std',targetGpa:3.5,dailyGoal:120,timer:{focus:25,brk:5,long:15},onboarded:false,pin:null}}
 
 /* ---------- store ---------- */
@@ -164,7 +164,7 @@ function occ(ds){
   all('events').forEach(e=>{
     if(e.kind==='class'){
       if(e.semesterId!==c)return;
-      if((e.days||[]).includes(dow)&&(!e.startDate||ds>=e.startDate)&&(!e.endDate||ds<=e.endDate))
+      if(classOn(e,ds,dow))
         out.push({k:'class',start:e.start,end:e.end,title:sName(e.subjectId)+(e.title?' · '+e.title:''),sub:e.location||'',color:sColor(e.subjectId),ref:['events',e.id]});
     }else{
       const ok=e.date===ds||(e.repeat==='weekly'&&e.date&&ds>e.date&&(parseD(e.date).getDay()||7)===dow&&(!e.until||ds<=e.until));
@@ -176,6 +176,9 @@ function occ(ds){
   all('plans').forEach(p=>{if(p.date===ds){const en=p.start?hm(new Date(parseD(ds+'T'+p.start).getTime()+(+p.minutes||60)*6e4)):null;out.push({k:'study',start:p.start||null,end:en,title:'Study · '+(p.title||sName(p.subjectId)),sub:F.mins(p.minutes),color:sColor(p.subjectId),ref:['plans',p.id],done:p.done})}});
   return out.sort((a,b)=>(a.start||'00:00').localeCompare(b.start||'00:00'));
 }
+function classOn(e,ds,dow){dow=dow||(parseD(ds).getDay()||7);return (e.days||[]).includes(dow)&&(!e.startDate||ds>=e.startDate)&&(!e.endDate||ds<=e.endDate)&&!(e.skip||[]).includes(ds)}
+function classesOn(ds){const dow=parseD(ds).getDay()||7;return inSem('events').filter(e=>e.kind==='class'&&(e.days||[]).includes(dow)&&(!e.startDate||ds>=e.startDate)&&(!e.endDate||ds<=e.endDate)).map(e=>Object.assign({},e,{cancelled:(e.skip||[]).includes(ds)})).sort((a,b)=>(a.start||'').localeCompare(b.start||''))}
+function nextClass(){const now=new Date(),nm=now.getHours()*60+now.getMinutes();for(let i=0;i<8;i++){const ds=ymd(addDays(now,i));const L=classesOn(ds).filter(e=>!e.cancelled&&(i>0||mins(e.end||e.start)>nm));if(L.length)return {e:L[0],ds,live:i===0&&mins(L[0].start)<=nm}}return null}
 function studyByDay(n){const o=[];for(let i=n-1;i>=0;i--){const d=addDays(new Date(),-i),ds=ymd(d);o.push({d,ds,m:all('sessions').filter(s=>s.date===ds).reduce((a,s)=>a+(+s.minutes||0),0),done:all('assignments').filter(a=>a.completedAt&&ymd(new Date(a.completedAt))===ds).length})}return o}
 function streak(){const days=new Set(all('sessions').map(s=>s.date));let n=0,d=new Date();if(!days.has(ymd(d)))d=addDays(d,-1);while(days.has(ymd(d))){n++;d=addDays(d,-1)}return n}
 function weekStart(d){const x=sod(d);const w=(x.getDay()+6)%7;return addDays(x,-w)}
@@ -222,6 +225,8 @@ function reminderQueue(){
     [[10080,'1 week'],[1440,'tomorrow'],[120,'in 2 hours']].forEach(([m])=>q.push({key:'e:'+e.id+':'+m+':'+e.date+e.time,at:new Date(at-m*6e4),kind:'Exam',title:(e.title||sName(e.subjectId)+' exam'),
       body:()=>sName(e.subjectId)+' · '+F.dt(at)+(e.venue?' · '+e.venue:'')+' · '+examPrep(e)+'% prepared · '+remainTxt(at),ref:['exams',e.id]}))});
   all('reminders').forEach(r=>{if(r.done||!r.at)return;const at=parseD(r.at);q.push({key:'r:'+r.id+':'+r.at,at,kind:'Reminder',title:r.title,body:()=>(r.note?r.note+' · ':'')+F.dt(at),ref:['reminders',r.id]})});
+  if(p.classes){const lead=+p.classLead||15,now=new Date();for(let i=0;i<8;i++){const ds=ymd(addDays(now,i));classesOn(ds).forEach(e=>{if(e.cancelled||!e.start||archived.has(e.semesterId))return;const at=parseD(ds+'T'+e.start);
+    q.push({key:'c:'+e.id+':'+ds+e.start+':'+lead,at:new Date(at-lead*6e4),kind:'Class',title:sName(e.subjectId)+(e.title?' '+e.title:''),body:()=>F.t(e.start)+'–'+F.t(e.end)+(e.location?' · '+e.location:'')+(e.lecturer?' · '+e.lecturer:'')+' · starts in '+lead+' min',ref:['events',e.id]})})}}
   if(p.enabled&&p.plans)all('plans').forEach(pl=>{if(pl.done||!pl.start)return;const at=parseD(pl.date+'T'+pl.start);q.push({key:'p:'+pl.id+':'+pl.date+pl.start,at:new Date(at-6e5),kind:'Study plan',title:'Study: '+(pl.title||sName(pl.subjectId)),body:()=>'Starts '+F.time(at)+' · '+F.mins(pl.minutes)+' planned',ref:['plans',pl.id]})});
   return q.sort((a,b)=>a.at-b.at);
 }

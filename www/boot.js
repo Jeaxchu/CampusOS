@@ -21,6 +21,10 @@ const ACT={
   calNav:el=>{const n=+el.dataset.n,d=parseD(S.ui.calDate||todayS()),v=S.ui.calView;S.ui.calDate=ymd(v==='month'?new Date(d.getFullYear(),d.getMonth()+n,1):addDays(d,v==='week'?7*n:n));render()},
   planNav:el=>{const n=+el.dataset.n;S.ui.planDate=ymd(addDays(parseD(S.ui.planDate||todayS()),S.ui.studyView==='week'?7*n:n));render()},
   openRef:el=>openRef([el.dataset.t,el.dataset.id]),
+  classMenu:el=>{const e=get('events',el.dataset.id);e&&classMenu(e,el.dataset.ds)},
+  skipClass:el=>{const e=get('events',el.dataset.id),ds=el.dataset.ds,sk=e.skip||[],off=sk.includes(ds);put('events',Object.assign({},e,{skip:off?sk.filter(x=>x!==ds):sk.concat(ds)}));closeSheet();toast(off?'Class restored':'Class cancelled for '+F.date(parseD(ds))+'. No reminder will be sent.')},
+  classRemind:()=>classRemindSheet(),
+  schNav:el=>{S.ui.schDate=ymd(addDays(parseD(S.ui.schDate||todayS()),+el.dataset.n));render()},
   srOpen:el=>{closeSheet();openRef([el.dataset.t,el.dataset.id])},srGo:el=>{closeSheet();go(el.dataset.to)},srNote:el=>{closeSheet();noteForm(get('notes',el.dataset.id))},
   onbChip:el=>el.classList.toggle('on'),
   /* assignments */
@@ -137,7 +141,7 @@ const FORMS={
   cls:fd=>{const days=[1,2,3,4,5,6,7].filter(d=>fd.get('d'+d));if(!days.length){toast('Pick at least one day.','bad');return false}
     if(val(fd,'end')<=val(fd,'start')){toast('The class must end after it starts.','bad');return false}
     const id=val(fd,'id'),old=get('events',id)||{},s=subj(val(fd,'subjectId'));
-    put('events',Object.assign({},old,{kind:'class',subjectId:val(fd,'subjectId'),semesterId:s?s.semesterId:cur(),title:val(fd,'title'),days,start:val(fd,'start'),end:val(fd,'end'),location:val(fd,'location'),startDate:val(fd,'startDate'),endDate:val(fd,'endDate')}));toast(id?'Saved':'Class added to your timetable')},
+    put('events',Object.assign({},old,{kind:'class',subjectId:val(fd,'subjectId'),semesterId:s?s.semesterId:cur(),title:val(fd,'title'),days,start:val(fd,'start'),end:val(fd,'end'),location:val(fd,'location'),lecturer:val(fd,'lecturer'),startDate:val(fd,'startDate'),endDate:val(fd,'endDate')}));toast(id?'Saved':'Class added to your timetable')},
   event:fd=>{const id=val(fd,'id'),old=get('events',id)||{};const st=val(fd,'start'),en=val(fd,'end');
     put('events',Object.assign({},old,{kind:'event',title:val(fd,'title'),date:val(fd,'date'),start:st,end:en||(st?hm(new Date(parseD(val(fd,'date')+'T'+st).getTime()+36e5)):''),allDay:!st,repeat:val(fd,'repeat'),until:val(fd,'until'),location:val(fd,'location'),note:val(fd,'note'),color:val(fd,'color'),semesterId:old.semesterId||cur()}));toast(id?'Saved':'Event added')},
   exam:fd=>{const id=val(fd,'id'),old=get('exams',id),s=subj(val(fd,'subjectId'));
@@ -156,6 +160,7 @@ const FORMS={
     queueRender();toast(n+' revision sessions added to your planner')},
   plan:fd=>{const id=val(fd,'id'),old=get('plans',id)||{};put('plans',Object.assign({},old,{title:val(fd,'title'),subjectId:val(fd,'subjectId')||null,minutes:+val(fd,'minutes')||60,date:val(fd,'date'),start:val(fd,'start'),examId:val(fd,'examId')||old.examId||null,done:id?!!fd.get('done'):false}));toast(id?'Saved':'Session planned')},
   log:fd=>{put('sessions',{subjectId:val(fd,'subjectId')||null,minutes:+val(fd,'minutes'),date:val(fd,'date'),at:Date.now(),kind:'manual'});toast('Study time logged')},
+  classRemind:fd=>{saveProfile({notif:Object.assign({},notifPrefs(),{classes:!!fd.get('on'),classLead:+val(fd,'lead')||15})});toast(fd.get('on')?'Class reminders set':'Class reminders off')},
   goals:fd=>{const t={focus:+val(fd,'focus')||25,brk:+val(fd,'brk')||5,long:+val(fd,'long')||15};saveProfile({dailyGoal:+val(fd,'dailyGoal')||120,targetGpa:+val(fd,'targetGpa')||0,timer:t});
     const st=timerState();if(!st.running){Object.assign(st,{focus:t.focus,brk:t.brk,long:t.long,remain:(st.phase==='focus'?t.focus:st.phase==='long'?t.long:t.brk)*60,preset:t.focus===25&&t.brk===5?'25/5':t.focus===50&&t.brk===10?'50/10':'custom'});ls('timer',st)}toast('Saved')},
   mark:fd=>{const id=val(fd,'id'),old=get('marks',id)||{},s=subj(val(fd,'subjectId'));put('marks',Object.assign({},old,{subjectId:val(fd,'subjectId'),semesterId:s?s.semesterId:cur(),title:val(fd,'title'),category:val(fd,'category'),score:+val(fd,'score'),outOf:+val(fd,'outOf')||100,weight:val(fd,'weight')===''?'':+val(fd,'weight')}));toast('Mark saved')},

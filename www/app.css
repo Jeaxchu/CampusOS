@@ -350,3 +350,22 @@ html.dark .tag.High{color:#ff8a40}html.dark .tag.Medium{color:#ffc44d}
 .hello{--bg:#ffffff;background:#0e1116;color:#fff}
 html.dark .hello{background:#222b3a;box-shadow:inset 0 0 0 1px #2e3848}
 .hello .lines g[fill]{fill:#fff}
+
+/* class schedule */
+.nextcls{display:flex;align-items:center;gap:16px;padding:20px 22px;border-radius:20px;background:var(--c);color:#fff;cursor:pointer;box-shadow:var(--shadow)}
+.nextcls>div:first-child{flex:1}.nextcls h2{color:#fff;font-size:22px}
+.nextcls .big{font-size:clamp(28px,6vw,40px);font-weight:800;white-space:nowrap;letter-spacing:-.02em}
+.daypick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.daypick button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;min-height:64px}
+.daypick span{font-size:12px;color:var(--muted);font-weight:700}.daypick b{font-size:18px}.daypick i{font-style:normal;font-size:10.5px;color:var(--muted);white-space:nowrap}
+.daypick button.td b{color:var(--ac)}
+.daypick button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}.daypick button.on span,.daypick button.on i,.daypick button.on b{color:var(--bg)}
+.cls{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:16px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);box-shadow:var(--shadow);cursor:pointer}
+.cls .ct b{display:block;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.cls .ct small{color:var(--muted);font-weight:600;white-space:nowrap}
+.cls h3{font-size:18px;margin:8px 0 6px}
+.cls .cm{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:14px}.cls .cm span{display:inline-flex;gap:5px;align-items:center}
+.cls.now{box-shadow:0 0 0 2px var(--ac),var(--shadow)}
+.cls.done{opacity:.55}.cls.cancelled{opacity:.6}.cls.cancelled h3{text-decoration:line-through}
+#tabs{grid-template-columns:repeat(6,1fr)}
+#tabs a{font-size:11px}
+@media(max-width:360px){#tabs a{font-size:10px}}
